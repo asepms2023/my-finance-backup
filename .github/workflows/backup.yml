@@ -1,0 +1,41 @@
+# =========================
+# BACKUP MINGGUAN MY FINANCE (BRD 9.4)
+# Setiap Minggu 02:00 WIB (= Sabtu 19:00 UTC) + bisa dijalankan manual (Actions → Run workflow).
+# Hasil disimpan sebagai Artifact (private repo) selama 90 hari.
+# Secret yang dibutuhkan: MONGODB_URI_READONLY (connection string user read-only, database DBMYFIN)
+# =========================
+name: Weekly backup
+
+on:
+  schedule:
+    - cron: "0 19 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install pymongo
+        run: python3 -m pip install --quiet "pymongo>=4.10"
+
+      - name: Dump database
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI_READONLY }}
+          MONGODB_DB: DBMYFIN
+        run: |
+          echo "STAMP=$(TZ=Asia/Jakarta date +%Y-%m-%d_%H%M)" >> "$GITHUB_ENV"
+          python3 dump.py out
+
+      - name: Save as artifact (90 days)
+        uses: actions/upload-artifact@v6
+        with:
+          name: myfinance-DBMYFIN-${{ env.STAMP }}
+          path: out/
+          retention-days: 90
+          if-no-files-found: error
